@@ -7,7 +7,7 @@ interface SurePageProps {
 
 export default function SurePage({ onConfirm, onCancel }: SurePageProps) {
     return (
-        <div className="min-h-screen flex flex-col font-mono">
+        <div className="min-h-dvh flex flex-col font-mono">
             <div className="flex-1 flex items-center justify-center">
                 <div className="flex flex-col items-center gap-8 w-120">
                     <div className="text-center">

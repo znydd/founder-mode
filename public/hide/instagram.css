@@ -1,0 +1,5 @@
+/* Hide Instagram Reels sidebar navigation entry without leaving a blank slot */
+div:has(> span > div > a[href="/reels/"]),
+a[href="/reels/"] {
+  display: none !important;
+}
