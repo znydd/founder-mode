@@ -1,0 +1,19 @@
+/* Desktop YouTube: Home, Search, Watch sidebar, Guide, and Channel Shorts tab */
+ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+ytd-rich-shelf-renderer[is-shorts],
+ytd-reel-shelf-renderer,
+ytd-video-renderer:has(a[href^="/shorts/"]),
+ytd-compact-video-renderer:has(a[href^="/shorts/"]),
+yt-lockup-view-model:has(a[href^="/shorts/"]),
+ytd-guide-entry-renderer:has(a[title="Shorts"], a[href^="/shorts"]),
+ytd-mini-guide-entry-renderer:has(a[title="Shorts"], a[href^="/shorts"]),
+yt-tab-shape[tab-title="Shorts"],
+
+/* Mobile YouTube (m.youtube.com) & newer grid shelves */
+ytm-rich-section-renderer:has(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2),
+grid-shelf-view-model:has(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2),
+ytm-reel-shelf-renderer,
+ytm-video-with-context-renderer:has(a[href^="/shorts/"]),
+ytm-pivot-bar-item-renderer:has(.pivot-shorts, [aria-label="Shorts"]) {
+  display: none !important;
+}

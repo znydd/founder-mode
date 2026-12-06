@@ -1,0 +1,2430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>*Founder Mode — Codebase Call-Tree &amp; Contract Explorer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Google+Sans+Code:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Founder Mode Dark Palette (neutral charcoal + signature crimson + emerald) */
+    :root {
+      --bg: #141414;
+      --dot: #2b2b2b;
+      --surface: #1c1c1c;
+      --surface-2: #252525;
+      --surface-3: #2e2e2e;
+      --border: #363636;
+      --border-soft: #292929;
+      --text: #f5f5f5;
+      --text-2: #d4d4d4;
+      --muted: #9a9a9a;
+      --brand-red: #ef4444;
+      --wire: #4a4a4a;
+      --wire-active: #ef4444;
+      --edge-bg: #1f1f1f;
+      --edge-border: #3d3d3d;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+
+      /* Semantic Node Kind Accents */
+      --root: #f87171;
+      --root-bg: rgba(239, 68, 68, 0.12);
+      --root-border: rgba(248, 113, 113, 0.48);
+
+      --init: #f59e0b;
+      --init-bg: rgba(245, 158, 11, 0.12);
+      --init-border: rgba(245, 158, 11, 0.48);
+
+      --flow: #60a5fa;
+      --flow-bg: rgba(96, 165, 250, 0.12);
+      --flow-border: rgba(96, 165, 250, 0.45);
+
+      --leaf: #22c55e;
+      --leaf-bg: rgba(34, 197, 94, 0.12);
+      --leaf-border: rgba(34, 197, 94, 0.45);
+
+      /* I/O Syntax Tokens */
+      --io-param: #fbbf24;
+      --io-type: #60a5fa;
+      --io-val: #4ade80;
+    }
+
+    /* Founder Mode Light Palette (pure editorial white + crimson + emerald) */
+    body.light {
+      --bg: #fafafa;
+      --dot: #dfdfdf;
+      --surface: #ffffff;
+      --surface-2: #f4f4f5;
+      --surface-3: #eaeaea;
+      --border: #e0e0e0;
+      --border-soft: #eeeeee;
+      --text: #171717;
+      --text-2: #3f3f46;
+      --muted: #71717a;
+      --brand-red: #dc2626;
+      --wire: #b8b8b8;
+      --wire-active: #dc2626;
+      --edge-bg: #ffffff;
+      --edge-border: #d4d4d4;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+
+      --root: #dc2626;
+      --root-bg: rgba(220, 38, 38, 0.08);
+      --root-border: rgba(220, 38, 38, 0.42);
+
+      --init: #d97706;
+      --init-bg: rgba(217, 119, 6, 0.08);
+      --init-border: rgba(217, 119, 6, 0.42);
+
+      --flow: #2563eb;
+      --flow-bg: rgba(37, 99, 235, 0.08);
+      --flow-border: rgba(37, 99, 235, 0.40);
+
+      --leaf: #16a34a;
+      --leaf-bg: rgba(22, 163, 74, 0.08);
+      --leaf-border: rgba(22, 163, 74, 0.42);
+
+      --io-param: #b45309;
+      --io-type: #1d4ed8;
+      --io-val: #15803d;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: inherit;
+      background: none;
+      border: none;
+      cursor: pointer;
+    }
+
+    code, .mono {
+      font-family: 'Google Sans Code', 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    svg text {
+      font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    svg text.mono {
+      font-family: 'Google Sans Code', 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Top Bar (54px) */
+    .topbar {
+      height: 54px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-family: 'Google Sans Code', ui-monospace, monospace;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .brand-star {
+      color: var(--brand-red);
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+      border-left: 1px solid var(--border);
+      padding-left: 10px;
+      white-space: nowrap;
+    }
+
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--muted);
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: var(--surface-3);
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--border);
+    }
+
+    .tab-tag {
+      font-family: 'Google Sans Code', monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--brand-red);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn-ghost {
+      padding: 6px 11px;
+      font-size: 12.5px;
+      font-weight: 500;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-2);
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn-ghost:hover {
+      background: var(--surface-3);
+      color: var(--text);
+      border-color: var(--muted);
+    }
+
+    /* Collapsible Overview Strip */
+    .overview {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      padding: 10px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .overview.hidden {
+      display: none;
+    }
+
+    .overview-goal {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13px;
+      color: var(--text-2);
+    }
+
+    .goal-pill {
+      font-family: 'Google Sans Code', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 7px;
+      border-radius: 5px;
+      color: var(--root);
+      background: var(--root-bg);
+      border: 1px solid var(--root-border);
+      flex-shrink: 0;
+    }
+
+    .overview-steps {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .step-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+    }
+
+    .step-num {
+      font-family: 'Google Sans Code', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--brand-red);
+    }
+
+    .step-arrow {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    /* Split Workspace */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 430px;
+    }
+
+    /* Left: Interactive SVG Tree Canvas */
+    .canvas-wrap {
+      position: relative;
+      overflow: hidden;
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--dot) 1.25px, transparent 1.25px);
+      background-size: 20px 20px;
+      cursor: grab;
+      user-select: none;
+    }
+
+    .canvas-wrap.dragging {
+      cursor: grabbing;
+    }
+
+    #tree-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .legend {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 7px 12px;
+      border-radius: 9px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      font-size: 11.5px;
+      color: var(--text-2);
+      pointer-events: auto;
+      z-index: 5;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+    }
+
+    .toolbar {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px;
+      border-radius: 9px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      z-index: 5;
+    }
+
+    .tool-btn {
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 6px;
+      color: var(--text-2);
+      transition: background 0.14s, color 0.14s;
+    }
+
+    .tool-btn:hover {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    .tool-sep {
+      width: 1px;
+      height: 16px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+
+    /* SVG Node Interactions */
+    .node-group {
+      cursor: pointer;
+    }
+
+    .node-card-bg {
+      transition: filter 0.14s, stroke-width 0.14s;
+    }
+
+    .node-group:hover .node-card-bg {
+      filter: brightness(1.08);
+    }
+
+    .toggle-btn {
+      cursor: pointer;
+    }
+
+    .toggle-btn:hover circle {
+      filter: brightness(1.18);
+    }
+
+    /* Right: Contract Inspector Drawer */
+    .inspector {
+      height: 100%;
+      overflow-y: auto;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      padding: 18px 18px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .ins-head {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .ins-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .kind-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'Google Sans Code', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+    }
+
+    .kind-ROOT { color: var(--root); background: var(--root-bg); border-color: var(--root-border); }
+    .kind-INIT { color: var(--init); background: var(--init-bg); border-color: var(--init-border); }
+    .kind-FLOW { color: var(--flow); background: var(--flow-bg); border-color: var(--flow-border); }
+    .kind-LEAF { color: var(--leaf); background: var(--leaf-bg); border-color: var(--leaf-border); }
+
+    .copy-ref-btn {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-2);
+      transition: background 0.14s, color 0.14s, border-color 0.14s;
+    }
+
+    .copy-ref-btn:hover {
+      background: var(--surface-3);
+      color: var(--text);
+      border-color: var(--brand-red);
+    }
+
+    .copy-ref-btn.copied {
+      color: var(--leaf);
+      border-color: var(--leaf-border);
+      background: var(--leaf-bg);
+    }
+
+    .ins-name {
+      font-family: 'Google Sans Code', monospace;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .file-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      align-self: flex-start;
+      font-family: 'Google Sans Code', monospace;
+      font-size: 11.5px;
+      color: var(--text-2);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 4px 9px;
+      border-radius: 6px;
+    }
+
+    .file-lines {
+      color: var(--brand-red);
+      font-weight: 600;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .callout {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px 13px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text-2);
+    }
+
+    .callout.plain {
+      border-left: 3px solid var(--brand-red);
+    }
+
+    .callout.effects {
+      border-left: 3px solid var(--init);
+    }
+
+    .jump-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .jump-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: 'Google Sans Code', monospace;
+      font-size: 11.5px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-2);
+      transition: border-color 0.14s, background 0.14s, color 0.14s;
+    }
+
+    .jump-chip:hover {
+      border-color: var(--brand-red);
+      background: var(--surface-3);
+      color: var(--text);
+    }
+
+    .io-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .io-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: 'Google Sans Code', monospace;
+      font-size: 11.5px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--text-2);
+    }
+
+    .io-box-head {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .io-param { color: var(--io-param); font-weight: 700; }
+    .io-type { color: var(--io-type); font-weight: 500; }
+    .io-val { color: var(--io-val); font-weight: 600; }
+
+    .work-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .work-item {
+      display: grid;
+      grid-template-columns: 22px 1fr;
+      gap: 8px;
+      font-size: 12.75px;
+      line-height: 1.55;
+      color: var(--text-2);
+      background: var(--surface-2);
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .work-num {
+      font-family: 'Google Sans Code', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--brand-red);
+      padding-top: 1px;
+    }
+
+    .inline-code {
+      font-family: 'Google Sans Code', monospace;
+      font-size: 11.5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .inline-ref {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-family: 'Google Sans Code', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      vertical-align: baseline;
+      margin: 0 2px;
+      transition: filter 0.14s;
+    }
+
+    .inline-ref:hover {
+      filter: brightness(1.18);
+    }
+
+    .muted-none {
+      font-size: 12px;
+      color: var(--muted);
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-title"><span class="brand-star">*</span>Founder Mode</div>
+        <div class="brand-sub">Call-Tree &amp; Contract Explorer</div>
+      </div>
+      <nav class="tabs" id="root-tabs" aria-label="Entry points"></nav>
+      <div class="top-actions">
+        <button id="toggle-overview" class="btn-ghost" type="button">Hide Overview</button>
+        <button id="toggle-theme" class="btn-ghost" type="button">Light Mode</button>
+      </div>
+    </header>
+
+    <section class="overview" id="overview-strip"></section>
+
+    <main class="workspace">
+      <section class="canvas-wrap" id="canvas-wrap">
+        <div class="legend">
+          <span class="legend-item"><span class="legend-dot" style="background: var(--root)"></span>ROOT</span>
+          <span class="legend-item"><span class="legend-dot" style="background: var(--init)"></span>INIT</span>
+          <span class="legend-item"><span class="legend-dot" style="background: var(--flow)"></span>FLOW</span>
+          <span class="legend-item"><span class="legend-dot" style="background: var(--leaf)"></span>LEAF</span>
+        </div>
+
+        <svg id="tree-svg" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--wire)"></path>
+            </marker>
+            <marker id="arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--wire-active)"></path>
+            </marker>
+          </defs>
+          <g id="viewport">
+            <g id="edges-layer"></g>
+            <g id="nodes-layer"></g>
+          </g>
+        </svg>
+
+        <div class="toolbar">
+          <button id="zoom-in" class="tool-btn" type="button" title="Zoom in">+</button>
+          <button id="zoom-out" class="tool-btn" type="button" title="Zoom out">−</button>
+          <div class="tool-sep"></div>
+          <button id="fit-view" class="tool-btn" type="button">Fit View</button>
+          <button id="expand-all" class="tool-btn" type="button">Expand All</button>
+          <button id="collapse-all" class="tool-btn" type="button">Collapse</button>
+        </div>
+      </section>
+
+      <aside class="inspector" id="inspector"></aside>
+    </main>
+  </div>
+
+  <script>
+    const NODES = {
+      /* ================= BACKGROUND SYNC ENTRYPOINT ================= */
+      'B-1': {
+        id: 'B-1',
+        name: 'background listeners',
+        short: 'Install · startup · sync events',
+        file: 'src/background/main.ts',
+        lines: 'L34-L64',
+        kind: 'ROOT',
+        plain: 'The extension service worker entry point that wakes up on browser install, browser startup, or whenever the user changes blocked URLs or short-form presets in storage.',
+        does: [
+          'Registers `chrome.runtime.onInstalled` and `chrome.runtime.onStartup` handlers that queue a full rule and script sync via [[B-2]].',
+          'Registers `chrome.storage.onChanged` for the `"sync"` area and ignores changes unrelated to `blockedUrls` or `enabledPresets`.',
+          'Inside the serialized queue [[B-2]], runs [[B-3]] to rebuild Chrome DNR rules and dynamic content script registrations.',
+          'When `enabledPresets` changed, parses old and new preset lists using `parsePresetChangeValue`, then diffs which presets were added versus removed.',
+          'For every newly enabled preset, invokes [[B-8]] so already-open tabs immediately vanish Reels/Shorts and freeze videos without a refresh.',
+          'For every newly disabled preset, invokes [[B-9]] so already-open tabs unfreeze videos and clear inserted CSS live.'
+        ],
+        inputs: `onInstalled / onStartup: () => void
+storage.onChanged: (changes: { blockedUrls?: StorageChange, enabledPresets?: StorageChange }, area: "sync")`,
+        outputs: `void (schedules background synchronization via syncQueue)`,
+        sideEffects: 'Triggers Chrome DNR rule updates, dynamic content script registration/unregistration, and live CSS/JS injection or cleanup on matching open tabs.',
+        children: [
+          { id: 'B-2', edge: 'serialized' }
+        ]
+      },
+
+      'B-2': {
+        id: 'B-2',
+        name: 'enqueueSync()',
+        short: 'Serializes async worker syncs',
+        file: 'src/background/main.ts',
+        lines: 'L12-L16',
+        kind: 'FLOW',
+        plain: 'A tiny single-lane promise queue that guarantees rapid clicks (like clicking Vanish on two presets back-to-back) never run two Chrome script registrations at the exact same time.',
+        does: [
+          'Chains the incoming async `task` onto the module-level `syncQueue` promise so each sync finishes before the next starts.',
+          'Executes the primary full sync [[B-3]] (and on preset storage diffs, also runs [[B-8]] for newly enabled presets and [[B-9]] for newly disabled presets).',
+          'Catches any unexpected promise rejection at the tail of the chain and logs a structured error without poisoning future queued tasks.'
+        ],
+        inputs: `task: () => Promise<void>`,
+        outputs: `void (updates module syncQueue: Promise<void>)`,
+        sideEffects: 'Mutates module-local `syncQueue` reference; logs via `console.error` if a task throws.',
+        children: [
+          { id: 'B-3', edge: 'always' },
+          { id: 'B-8', edge: 'if preset added' },
+          { id: 'B-9', edge: 'if preset removed' }
+        ]
+      },
+
+      'B-3': {
+        id: 'B-3',
+        name: 'syncAll()',
+        short: 'Load config · sync DNR & CSS',
+        file: 'src/background/main.ts',
+        lines: 'L18-L32',
+        kind: 'FLOW',
+        plain: 'Reads the latest saved block configuration and brings both Chrome’s URL redirector and its dynamic page-hiding scripts into exact agreement with storage.',
+        does: [
+          'Calls [[S-1]] to load and parse both `customUrls` and `enabledPresets` from `chrome.storage.sync`.',
+          'If storage fails (`_tag === "err"`), logs the typed `errorTag` and `cause` and aborts cleanly without wiping existing rules.',
+          'Calls [[B-4]] to atomically replace all dynamic `declarativeNetRequest` redirect rules.',
+          'Calls [[B-6]] to register content scripts exclusively for the currently active short-form presets.'
+        ],
+        inputs: `none (reads persisted BlockConfig from chrome.storage.sync)`,
+        outputs: `Promise<void>`,
+        sideEffects: 'Reads `chrome.storage.sync`, updates Chrome dynamic DNR rules, and updates Chrome registered content scripts.',
+        children: [
+          { id: 'S-1' },
+          { id: 'B-4' },
+          { id: 'B-6' }
+        ]
+      },
+
+      'B-4': {
+        id: 'B-4',
+        name: 'syncDnrRules()',
+        short: 'Rebuilds Chrome redirect rules',
+        file: 'src/background/url-blocker.ts',
+        lines: 'L22-L30',
+        kind: 'FLOW',
+        plain: 'Computes every URL that should be blocked (custom URLs plus active preset URLs) and tells Chrome’s native network layer to redirect matching page loads straight to the Blocked page.',
+        does: [
+          'Calls [[C-1]] to obtain a deduplicated list of all effective `UrlPattern` entries from `config.customUrls` and `config.enabledPresets`.',
+          'Maps each pattern through [[B-5]] to build Chrome `declarativeNetRequest.Rule` objects.',
+          'Fetches currently installed dynamic rule IDs with `chrome.declarativeNetRequest.getDynamicRules()`.',
+          'Calls `chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules })` to atomically swap old rules for new ones.'
+        ],
+        inputs: `config: BlockConfig { customUrls: ["twitter.com/*"], enabledPresets: ["youtube-shorts"] }`,
+        outputs: `Promise<void>`,
+        sideEffects: 'Mutates Chrome browser-level dynamic `declarativeNetRequest` rules.',
+        children: [
+          { id: 'C-1' },
+          { id: 'B-5', edge: '× effectiveUrls' }
+        ]
+      },
+
+      'B-5': {
+        id: 'B-5',
+        name: 'urlToRule()',
+        short: 'UrlPattern → DNR redirect rule',
+        file: 'src/background/url-blocker.ts',
+        lines: 'L5-L20',
+        kind: 'FLOW',
+        plain: 'Translates a single normalized URL pattern into a Chrome network-level redirect rule pointing to Founder Mode’s Blocked screen.',
+        does: [
+          'Generates a deterministic positive 32-bit rule ID via [[U-3]] so every pattern gets a stable integer ID.',
+          'Converts the pattern into a Chrome separator-anchored `urlFilter` via [[U-2]] so bare paths like `/reels` and subpaths like `/reels/123` both match.',
+          'Returns a `MAIN_FRAME` `REDIRECT` rule targeting `/src/blocked/index.html?url=<encoded-pattern>`.'
+        ],
+        inputs: `pattern: UrlPattern ("facebook.com/reels/*")`,
+        outputs: `Rule { id: 184291042, priority: 1, action: { type: "redirect", redirect: { extensionPath: "/src/blocked/index.html?url=..." } }, condition: { urlFilter: "||facebook.com/reels^", resourceTypes: ["main_frame"] } }`,
+        sideEffects: 'None (pure function).',
+        children: [
+          { id: 'U-3' },
+          { id: 'U-2' }
+        ]
+      },
+
+      'B-6': {
+        id: 'B-6',
+        name: 'syncRegisteredContentScripts()',
+        short: '0 bytes injected when OFF',
+        file: 'src/background/preset-scripts.ts',
+        lines: 'L26-L43',
+        kind: 'FLOW',
+        plain: 'Registers pure CSS (and `freeze-videos.js` for FB/IG) with Chrome ONLY for enabled presets — when a preset is turned off, Chrome injects nothing at all on that website.',
+        does: [
+          'Reads currently registered dynamic content scripts via `chrome.scripting.getRegisteredContentScripts()`.',
+          'Filters to Founder Mode’s own preset IDs by parsing each `script.id` through [[P-1]] so unrelated scripts are never touched.',
+          'Unregisters all previously registered preset scripts via `chrome.scripting.unregisterContentScripts`.',
+          'For each active preset ID, looks up its config via `Presets.getById`, converts it into a Chrome script descriptor via [[B-7]], and registers them all at `document_start`.'
+        ],
+        inputs: `enabledPresets: ReadonlyArray<PresetId> (["facebook-reels", "youtube-shorts"])`,
+        outputs: `Promise<void>`,
+        sideEffects: 'Unregisters and registers persistent Chrome MV3 dynamic content scripts (`persistAcrossSessions: true`).',
+        children: [
+          { id: 'P-1', edge: '× existing' },
+          { id: 'B-7', edge: '× enabledPresets' }
+        ]
+      },
+
+      'B-7': {
+        id: 'B-7',
+        name: 'buildRegisteredScript()',
+        short: 'CSS-only vs CSS + freeze JS',
+        file: 'src/background/preset-scripts.ts',
+        lines: 'L6-L24',
+        kind: 'LEAF',
+        plain: 'Builds the exact Chrome script definition for one preset, attaching only CSS for YouTube Shorts and both CSS + `freeze-videos.js` for Facebook and Instagram.',
+        does: [
+          'Prepares shared fields: `id: preset.id`, `matches: [...preset.matches]`, `runAt: "document_start"`, `persistAcrossSessions: true`.',
+          'Exhaustively switches on `preset.injection._tag` (`"css-only"` vs `"css-and-freeze-videos"`), using `casesHandled` to guarantee compile-time completeness.',
+          'Returns `{ ...base, css: [cssFile] }` for YouTube, or `{ ...base, css: [cssFile], js: [jsFile] }` for Facebook and Instagram.'
+        ],
+        inputs: `preset: Preset { id: "instagram-reels", matches: ["https://*.instagram.com/*"], injection: { _tag: "css-and-freeze-videos", cssFile: "hide/instagram.css", jsFile: "hide/freeze-videos.js" } }`,
+        outputs: `RegisteredContentScript { id: "instagram-reels", matches: ["https://*.instagram.com/*"], css: ["hide/instagram.css"], js: ["hide/freeze-videos.js"], runAt: "document_start", persistAcrossSessions: true }`,
+        sideEffects: 'None (pure function).',
+        children: []
+      },
+
+      'B-8': {
+        id: 'B-8',
+        name: 'applyPresetToOpenTabs()',
+        short: 'Live vanish on already-open tabs',
+        file: 'src/background/preset-scripts.ts',
+        lines: 'L45-L118',
+        kind: 'FLOW',
+        plain: 'When you click Vanish, immediately applies the CSS hiding and video freezing to any Facebook, Instagram, or YouTube tabs you already have open — no page refresh required.',
+        does: [
+          'Looks up the preset definition and queries open Chrome tabs matching `preset.matches` via `chrome.tabs.query`.',
+          'Checks each open tab’s URL against `preset.urls` using `UrlPattern.matchesUrl`: if the tab is already sitting on `/reels` or `/shorts`, immediately redirects it via [[B-10]] and skips CSS/JS injection.',
+          'Otherwise inserts `preset.injection.cssFile` live into the tab via `chrome.scripting.insertCSS`.',
+          'If `preset.injection._tag === "css-and-freeze-videos"`, executes [[F-1]] (`hide/freeze-videos.js`) live in the tab to freeze already-playing timeline videos.'
+        ],
+        inputs: `presetId: PresetId ("facebook-reels")`,
+        outputs: `Promise<void>`,
+        sideEffects: 'Queries matching open tabs; redirects tabs on blocked URLs, inserts CSS, and executes `freeze-videos.js` in open tabs.',
+        children: [
+          { id: 'B-10', edge: 'if on blocked URL' },
+          { id: 'F-1', edge: 'if FB / IG' }
+        ]
+      },
+
+      'B-9': {
+        id: 'B-9',
+        name: 'removePresetFromOpenTabs()',
+        short: 'Live restore & unfreeze tabs',
+        file: 'src/background/preset-scripts.ts',
+        lines: 'L87-L124',
+        kind: 'FLOW',
+        plain: 'When you click Restore after finishing the 60-second timer, removes live-inserted CSS and detaches the video-freeze event listeners from any open tabs for that site.',
+        does: [
+          'Queries currently open tabs matching `preset.matches` via `chrome.tabs.query`.',
+          'Attempts `chrome.scripting.removeCSS` for `preset.injection.cssFile` (safely ignoring errors on tabs whose CSS came from `registerContentScripts`, which restore on reload).',
+          'If `preset.injection._tag === "css-and-freeze-videos"`, executes `window.__fmUnfreeze?.()` inside each open tab to cleanly detach all 4 video-freeze listeners with zero memory leaks.'
+        ],
+        inputs: `presetId: PresetId ("instagram-reels")`,
+        outputs: `Promise<void>`,
+        sideEffects: 'Removes live-inserted CSS and detaches `play`/`playing`/`click`/`auxclick` listeners in matching open tabs.',
+        children: []
+      },
+
+      'B-10': {
+        id: 'B-10',
+        name: 'redirectTabToBlockedPage()',
+        short: 'Replaces tab URL with Blocked UI',
+        file: 'src/background/url-blocker.ts',
+        lines: 'L32-L49',
+        kind: 'LEAF',
+        plain: 'Forces a specific browser tab to immediately navigate to Founder Mode’s Blocked screen using `window.location.replace` so hitting Back does not bounce into a redirect loop.',
+        does: [
+          'Builds the extension URL `src/blocked/index.html?url=<encoded-pattern>` via `chrome.runtime.getURL`.',
+          'Injects a tiny inline function via `chrome.scripting.executeScript` into `tabId`.',
+          'Checks `window.location.href !== nextUrl` and calls `window.location.replace(nextUrl)`.'
+        ],
+        inputs: `tabId: number (42), pattern: UrlPattern ("youtube.com/shorts/*")`,
+        outputs: `Promise<void>`,
+        sideEffects: 'Navigates target Chrome tab to `chrome-extension://<id>/src/blocked/index.html?url=...`.',
+        children: []
+      },
+
+      /* ================= INJECTED VIDEO FREEZE SCRIPT ================= */
+      'F-1': {
+        id: 'F-1',
+        name: 'freeze-videos.js (IIFE)',
+        short: 'Idempotent video-freeze setup',
+        file: 'public/hide/freeze-videos.js',
+        lines: 'L1-L57',
+        kind: 'INIT',
+        plain: 'A tiny ~25-line script injected into Facebook and Instagram pages only when their preset is active; it freezes existing videos immediately and installs zero-polling event listeners.',
+        does: [
+          'Checks `typeof window.__fmUnfreeze === "function"` and returns early if already installed so duplicate listeners can never be attached.',
+          'Defines `freeze(video)` which calls `video.pause()` and sets `video.autoplay = false`, then runs it on all currently mounted `<video>` elements.',
+          'Attaches capture-phase listeners (`play`, `playing`, `click`, `auxclick`) backed by [[F-2]] onto `document`.',
+          'Exposes `window.__fmUnfreeze` so `removePresetFromOpenTabs()` can detach all 4 listeners and delete the hook on Restore.'
+        ],
+        inputs: `ambient DOM: document, window (injected at document_start or live on open tab)`,
+        outputs: `void (installs window.__fmUnfreeze: () => void)`,
+        sideEffects: 'Pauses all active `<video>` elements, attaches 4 capture listeners on `document`, and defines `window.__fmUnfreeze`.',
+        children: [
+          { id: 'F-2', edge: 'on play / click' }
+        ]
+      },
+
+      'F-2': {
+        id: 'F-2',
+        name: 'onPlay() & blockVideoClick()',
+        short: 'Pause autoplay · dead-click video',
+        file: 'public/hide/freeze-videos.js',
+        lines: 'L11-L43',
+        kind: 'LEAF',
+        plain: 'Runs with 0% CPU while scrolling; wakes up only the instant a video tries to autoplay or when the user clicks inside a video’s rectangle, keeping timeline videos completely frozen and unclickable.',
+        does: [
+          '`onPlay(event)`: Whenever any `HTMLVideoElement` emits `play` or `playing`, immediately calls `video.pause()` and sets `video.autoplay = false`.',
+          '`blockVideoClick(event)`: Ignores clicks on carousel Next/Previous buttons (`button[aria-label*="Next"]`, `button[aria-label*="Previous"]`) so multi-photo carousels still work.',
+          'Checks click coordinates (`clientX`, `clientY`) against each visible `<video>`’s `getBoundingClientRect()` (immune to Meta’s nested transparent overlay divs).',
+          'When a click lands inside a video box, calls `event.preventDefault()`, `event.stopImmediatePropagation()`, and `freeze(video)` so clicking does nothing while Like/Comment/Share below stay clickable.'
+        ],
+        inputs: `event: Event (play | playing) | MouseEvent (click | auxclick, clientX: 512, clientY: 420)`,
+        outputs: `void`,
+        sideEffects: 'Pauses `<video>` elements and cancels click propagation when clicking inside a `<video>` bounding box.',
+        children: []
+      },
+
+      /* ================= SPA NAVIGATION ENTRYPOINT ================= */
+      'N-1': {
+        id: 'N-1',
+        name: 'onHistoryStateUpdated',
+        short: 'Catches SPA URL transitions',
+        file: 'src/background/main.ts',
+        lines: 'L66-L70',
+        kind: 'ROOT',
+        plain: 'Catches single-page app navigations (like clicking a Short on YouTube or a Reel on Facebook/Instagram) where the browser URL changes via `history.pushState` without a full network reload.',
+        does: [
+          'Subscribes to Chrome’s `chrome.webNavigation.onHistoryStateUpdated` event.',
+          'Filters to top-level frames only (`details.frameId === 0`) so embedded iframes never trigger false redirects.',
+          'Delegates the tab ID and new URL to [[N-2]].'
+        ],
+        inputs: `details: WebNavigationTransitionCallbackDetails { tabId: 42, frameId: 0, url: "https://m.youtube.com/shorts/B74t1-KPRhI" }`,
+        outputs: `void`,
+        sideEffects: 'Invokes async SPA navigation check.',
+        children: [
+          { id: 'N-2', edge: 'if frameId === 0' }
+        ]
+      },
+
+      'N-2': {
+        id: 'N-2',
+        name: 'checkSpaNavigation()',
+        short: 'Match SPA URL → redirect tab',
+        file: 'src/background/url-blocker.ts',
+        lines: 'L51-L64',
+        kind: 'FLOW',
+        plain: 'Checks whether a single-page app just navigated onto any custom blocked URL or active short-form preset URL, and bounces the tab straight to the Blocked page if so.',
+        does: [
+          'Loads the current `BlockConfig` from storage via [[S-1]] (returns early if storage read fails).',
+          'Merges custom URLs and active preset URLs into one deduplicated list via [[C-1]].',
+          'Tests `url` against each pattern with [[U-4]] until a match is found.',
+          'If a pattern matches, calls [[B-10]] to replace the tab with Founder Mode’s Blocked screen.'
+        ],
+        inputs: `tabId: number (42), url: string ("https://www.instagram.com/reels")`,
+        outputs: `Promise<void>`,
+        sideEffects: 'Reads `chrome.storage.sync` and redirects the tab if `url` matches an active pattern.',
+        children: [
+          { id: 'S-1' },
+          { id: 'C-1' },
+          { id: 'U-4', edge: '× effectiveUrls' },
+          { id: 'B-10', edge: 'if matched' }
+        ]
+      },
+
+      /* ================= OPTIONS UI & FRICTION ENTRYPOINT ================= */
+      'O-1': {
+        id: 'O-1',
+        name: 'options/App()',
+        short: 'add → sure → timer → remove',
+        file: 'src/options/App.tsx',
+        lines: 'L9-L22',
+        kind: 'ROOT',
+        plain: 'The 4-stage React state machine that powers Founder Mode’s Options tab: adding blocks is instant, while unblocking forces you through a confirmation screen and a 60-second focus timer.',
+        does: [
+          'Holds `page` state initialized to `"add"` (`"add" | "sure" | "timer" | "remove"`) and defines `closeTab = () => window.close()`.',
+          'When `page === "add"`, renders [[O-2]] where clicking Vanished or Unblock transitions to `"sure"`.',
+          'When `page === "sure"`, renders [[O-3]] where confirming advances to `"timer"` and cancelling closes the tab.',
+          'When `page === "timer"`, renders [[O-4]] where completing the full 60s countdown unlocks `"remove"` and cancelling closes the tab.',
+          'When `page === "remove"`, renders [[O-5]] where clicking Go Back returns to `"add"`.'
+        ],
+        inputs: `props: none (mounted by src/options/main.tsx into #root)`,
+        outputs: `JSX.Element (renders exactly one active page view)`,
+        sideEffects: 'Calls `window.close()` when the user cancels during the friction flow.',
+        children: [
+          { id: 'O-2', edge: "page === 'add'" },
+          { id: 'O-3', edge: "page === 'sure'" },
+          { id: 'O-4', edge: "page === 'timer' (60s)" },
+          { id: 'O-5', edge: "page === 'remove'" }
+        ]
+      },
+
+      'O-2': {
+        id: 'O-2',
+        name: 'AddURL()',
+        short: 'Short-Form Vanish + Custom URLs',
+        file: 'src/options/pages/AddURL.tsx',
+        lines: 'L15-L143',
+        kind: 'FLOW',
+        plain: 'The main dashboard: 1-click Vanish cards for Facebook Reels, Instagram Reels, and YouTube Shorts at the top, and a Custom URL input + list below.',
+        does: [
+          'On mount, calls [[S-1]] to load `customUrls` and `enabledPresets` into React state (guarding unmount with an `active` flag).',
+          'Renders each preset in `Presets.PRESETS` with its short description and wrapping URL pills; clicking **Vanish** calls [[S-4]] immediately, while clicking **Vanished 🔒** triggers `onNavigateToRemove()` to enter the friction flow.',
+          'On Custom URL submit (`+` button or `Enter`), parses raw input at the UI boundary via [[U-1]] and shows `InvalidUrlPatternError.message` if invalid.',
+          'Passes the parsed `UrlPattern` to [[S-5]]; displays typed duplication errors (such as `"Already blocked by Facebook Reels"`) inline if rejected, or updates state and clears the input on success.'
+        ],
+        inputs: `props: AddURLProps { onNavigateToRemove: () => void }`,
+        outputs: `JSX.Element (hero Short-Form Feeds cards + Custom URLs form/list + Unblock button)`,
+        sideEffects: 'Reads and writes `chrome.storage.sync` (which automatically triggers background worker sync).',
+        children: [
+          { id: 'S-1', edge: 'on mount' },
+          { id: 'S-4', edge: 'on Vanish' },
+          { id: 'U-1', edge: 'on + / Enter' },
+          { id: 'S-5', edge: 'if valid URL' }
+        ]
+      },
+
+      'O-3': {
+        id: 'O-3',
+        name: 'SurePage()',
+        short: 'Friction step 1 · confirm',
+        file: 'src/options/pages/SurePage.tsx',
+        lines: 'L8-L30',
+        kind: 'LEAF',
+        plain: 'First speed bump before unblocking anything: asks "Are You Sure? You can use your phone." with a prominent button to bail out and stay focused.',
+        does: [
+          'Displays the centered prompt and primary outline button ("Ok, I will use my phone") wired to `onCancel` (closes the tab).',
+          'Places the destructive "Yes! Sure →" button in the bottom-right corner wired to `onConfirm` to advance to the 60-second timer.'
+        ],
+        inputs: `props: SurePageProps { onConfirm: () => void, onCancel: () => void }`,
+        outputs: `JSX.Element`,
+        sideEffects: 'None directly (delegates navigation/close to parent callbacks).',
+        children: []
+      },
+
+      'O-4': {
+        id: 'O-4',
+        name: 'TimerPage()',
+        short: 'Friction step 2 · 60s focus timer',
+        file: 'src/options/pages/TimerPage.tsx',
+        lines: 'L9-L53',
+        kind: 'LEAF',
+        plain: 'Second speed bump: counts down 60 real seconds and automatically pauses the clock if you switch tabs or switch apps, forcing genuine patience before unlocking.',
+        does: [
+          'Initializes `seconds = 60`, `isVisible = document.visibilityState === "visible"`, and `isFocused = document.hasFocus()`.',
+          'Subscribes to `visibilitychange`, `window.focus`, and `window.blur` events and cleans up all 3 listeners on unmount.',
+          'Runs a `1000ms` `setTimeout` tick ONLY while both `isVisible` and `isFocused` are `true`; pauses immediately if you tab away.',
+          'Calls `onComplete()` once `seconds <= 0` to unlock `RemoveURL`, or `onCancel()` if you click "Alright! I won’t unblock".'
+        ],
+        inputs: `props: TimerPageProps { onComplete: () => void, onCancel: () => void }`,
+        outputs: `JSX.Element (live 60→0 countdown display + cancel button)`,
+        sideEffects: 'Attaches `visibilitychange`/`focus`/`blur` listeners and schedules 1-second timers.',
+        children: []
+      },
+
+      'O-5': {
+        id: 'O-5',
+        name: 'RemoveURL()',
+        short: 'Restore presets · delete URLs',
+        file: 'src/options/pages/RemoveURL.tsx',
+        lines: 'L15-L129',
+        kind: 'FLOW',
+        plain: 'The unlock screen reached only after surviving the 60-second timer: lets you Restore vanished short-form presets in one click or search and delete custom blocked URLs.',
+        does: [
+          'On mount, loads the current `BlockConfig` via [[S-1]] and renders a top "Go Back" button.',
+          'Lists all currently active presets from `Presets.PRESETS` with their URL pills; clicking **Restore** invokes [[S-6]] to disable the preset and restore its site live.',
+          'Filters `config.customUrls` live using the search input box.',
+          'Clicking the trash icon on any custom URL invokes [[S-7]] to delete it from storage.'
+        ],
+        inputs: `props: RemoveURLProps { onNavigateToAdd: () => void }`,
+        outputs: `JSX.Element (Vanished Short-Form Feeds restore list + searchable Custom URLs delete list)`,
+        sideEffects: 'Reads and writes `chrome.storage.sync` (triggering live background unblocking and unfreezing).',
+        children: [
+          { id: 'S-1', edge: 'on mount' },
+          { id: 'S-6', edge: 'on Restore' },
+          { id: 'S-7', edge: 'on Trash' }
+        ]
+      },
+
+      /* ================= POPUP & BLOCKED ENTRYPOINTS ================= */
+      'X-1': {
+        id: 'X-1',
+        name: 'popup/App()',
+        short: 'Toolbar popup → opens Options',
+        file: 'src/popup/App.tsx',
+        lines: 'L1-L15',
+        kind: 'ROOT',
+        plain: 'The intentionally minimal Chrome toolbar popup: shows the `*Founder Mode` brand and one button that opens the full Options dashboard tab.',
+        does: [
+          'Renders the compact `w-48` monospace card with `*Founder Mode` (red `*`) and a `Manage URLs` button.',
+          'On button click, invokes `chrome.runtime.openOptionsPage()` to open or focus `src/options/index.html`.'
+        ],
+        inputs: `props: none (mounted by src/popup/main.tsx into #root)`,
+        outputs: `JSX.Element`,
+        sideEffects: 'Opens or focuses the extension Options tab via `chrome.runtime.openOptionsPage()`.',
+        children: []
+      },
+
+      'K-1': {
+        id: 'K-1',
+        name: 'blocked/App()',
+        short: 'Displays blocked URL screen',
+        file: 'src/blocked/App.tsx',
+        lines: 'L1-L17',
+        kind: 'ROOT',
+        plain: 'The calm minimalist landing page users see whenever a DNR rule or SPA interceptor blocks a distracting URL.',
+        does: [
+          'Reads `?url=` from `window.location.search` via `URLSearchParams`.',
+          'Renders a centered `Blocked` heading and, when `blockedUrl` is present, shows `<blockedUrl> is blocked`.'
+        ],
+        inputs: `window.location.search: string ("?url=facebook.com%2Freels%2F*")`,
+        outputs: `JSX.Element`,
+        sideEffects: 'None (pure read-only view).',
+        children: []
+      },
+
+      /* ================= STORAGE ADAPTER ================= */
+      'S-1': {
+        id: 'S-1',
+        name: 'loadBlockConfig()',
+        short: 'Read & parse chrome.storage.sync',
+        file: 'src/lib/storage.ts',
+        lines: 'L62-L77',
+        kind: 'FLOW',
+        plain: 'Reads raw untrusted data from `chrome.storage.sync` and parses it into clean, typed `UrlPattern` and `PresetId` arrays at the storage boundary.',
+        does: [
+          'Calls `chrome.storage.sync.get(["blockedUrls", "enabledPresets"])` inside a `try/catch`.',
+          'Parses raw URLs through [[S-2]] and raw preset IDs through [[S-3]], safely dropping any corrupted entries instead of using unsafe casts.',
+          'Returns `ok({ customUrls, enabledPresets })`, or `err(new StorageReadError(cause))` on browser storage failure.'
+        ],
+        inputs: `none (reads chrome.storage.sync keys "blockedUrls" & "enabledPresets")`,
+        outputs: `Promise<Result<BlockConfig, StorageReadError>>`,
+        sideEffects: 'Reads from `chrome.storage.sync`.',
+        children: [
+          { id: 'S-2' },
+          { id: 'S-3' }
+        ]
+      },
+
+      'S-2': {
+        id: 'S-2',
+        name: 'parseUniqueList() [URLs]',
+        short: 'Boundary parser for stored URLs',
+        file: 'src/lib/storage.ts',
+        lines: 'L34-L56',
+        kind: 'FLOW',
+        plain: 'Safely converts an unknown value from browser storage into a deduplicated list of branded `UrlPattern` values.',
+        does: [
+          'Returns `[]` immediately if `raw` is not an array.',
+          'For each string item, calls [[U-1]] and keeps only valid, unseen `UrlPattern` results in insertion order.'
+        ],
+        inputs: `raw: unknown (["twitter.com/*", "YOUTUBE.COM/shorts"])`,
+        outputs: `ReadonlyArray<UrlPattern> (["twitter.com/*", "youtube.com/shorts/*"])`,
+        sideEffects: 'None (pure function).',
+        children: [
+          { id: 'U-1', edge: '× raw items' }
+        ]
+      },
+
+      'S-3': {
+        id: 'S-3',
+        name: 'parsePresetIds()',
+        short: 'Boundary parser for preset IDs',
+        file: 'src/lib/storage.ts',
+        lines: 'L58-L60',
+        kind: 'FLOW',
+        plain: 'Safely converts an unknown storage array into a deduplicated list of recognized `PresetId` values.',
+        does: [
+          'Returns `[]` immediately if `raw` is not an array.',
+          'Passes each item through [[P-1]] and collects only recognized, deduplicated `PresetId`s.'
+        ],
+        inputs: `raw: unknown (["facebook-reels", "unknown-id"])`,
+        outputs: `ReadonlyArray<PresetId> (["facebook-reels"])`,
+        sideEffects: 'None (pure function).',
+        children: [
+          { id: 'P-1', edge: '× raw items' }
+        ]
+      },
+
+      'S-4': {
+        id: 'S-4',
+        name: 'storage.enablePreset()',
+        short: 'Load → enable & absorb → persist',
+        file: 'src/lib/storage.ts',
+        lines: 'L112-L116',
+        kind: 'FLOW',
+        plain: 'Persists enabling a short-form preset in one atomic storage write, automatically cleaning any overlapping custom URLs so nothing appears twice.',
+        does: [
+          'Loads the latest persisted state via `loadBlockConfig()` (propagates `StorageReadError` if loading fails).',
+          'Computes the next immutable state via [[C-2]], adding `presetId` and stripping overlapping custom URLs.',
+          'Writes both `blockedUrls` and `enabledPresets` back together via [[S-8]].'
+        ],
+        inputs: `presetId: PresetId ("facebook-reels")`,
+        outputs: `Promise<Result<BlockConfig, StorageReadError | StorageWriteError>>`,
+        sideEffects: 'Reads and writes `chrome.storage.sync`.',
+        children: [
+          { id: 'C-2' },
+          { id: 'S-8' }
+        ]
+      },
+
+      'S-5': {
+        id: 'S-5',
+        name: 'storage.addCustomUrl()',
+        short: 'Load → dedupe check → persist',
+        file: 'src/lib/storage.ts',
+        lines: 'L100-L104',
+        kind: 'FLOW',
+        plain: 'Adds a user-typed custom URL pattern to storage after verifying it does not duplicate an existing custom URL or an active short-form preset.',
+        does: [
+          'Loads the latest persisted state via `loadBlockConfig()`.',
+          'Calls [[C-3]] to enforce both custom-list and active-preset duplication rules; returns the typed error immediately if rejected.',
+          'Persists the updated `BlockConfig` via [[S-8]].'
+        ],
+        inputs: `pattern: UrlPattern ("reddit.com/*")`,
+        outputs: `Promise<Result<BlockConfig, DuplicateCustomUrlError | CoveredByActivePresetError | StorageReadError | StorageWriteError>>`,
+        sideEffects: 'Reads and writes `chrome.storage.sync`.',
+        children: [
+          { id: 'C-3' },
+          { id: 'S-8' }
+        ]
+      },
+
+      'S-6': {
+        id: 'S-6',
+        name: 'storage.disablePreset()',
+        short: 'Load → remove preset → persist',
+        file: 'src/lib/storage.ts',
+        lines: 'L118-L122',
+        kind: 'FLOW',
+        plain: 'Turns off an active short-form preset in storage while leaving all custom URLs completely untouched.',
+        does: [
+          'Loads the latest persisted state via `loadBlockConfig()`.',
+          'Calls [[C-4]] to remove `presetId` from `enabledPresets`.',
+          'Writes the updated `BlockConfig` via [[S-8]].'
+        ],
+        inputs: `presetId: PresetId ("instagram-reels")`,
+        outputs: `Promise<Result<BlockConfig, StorageReadError | StorageWriteError>>`,
+        sideEffects: 'Reads and writes `chrome.storage.sync`.',
+        children: [
+          { id: 'C-4' },
+          { id: 'S-8' }
+        ]
+      },
+
+      'S-7': {
+        id: 'S-7',
+        name: 'storage.removeCustomUrl()',
+        short: 'Load → remove URL → persist',
+        file: 'src/lib/storage.ts',
+        lines: 'L106-L110',
+        kind: 'FLOW',
+        plain: 'Deletes a single custom URL pattern from `chrome.storage.sync` without affecting active presets.',
+        does: [
+          'Loads the latest persisted state via `loadBlockConfig()`.',
+          'Calls [[C-5]] to produce a new config without `pattern`.',
+          'Persists the updated `BlockConfig` via [[S-8]].'
+        ],
+        inputs: `pattern: UrlPattern ("x.com/*")`,
+        outputs: `Promise<Result<BlockConfig, StorageReadError | StorageWriteError>>`,
+        sideEffects: 'Reads and writes `chrome.storage.sync`.',
+        children: [
+          { id: 'C-5' },
+          { id: 'S-8' }
+        ]
+      },
+
+      'S-8': {
+        id: 'S-8',
+        name: 'updateBlockConfig()',
+        short: 'Load → transform → atomic sync.set',
+        file: 'src/lib/storage.ts',
+        lines: 'L79-L98',
+        kind: 'LEAF',
+        plain: 'Writes both `blockedUrls` and `enabledPresets` to `chrome.storage.sync` in a single call and converts any browser I/O failure into a typed `StorageWriteError`.',
+        does: [
+          'Projects each `UrlPattern` to a plain string via `UrlPattern.toString` and copies `enabledPresets`.',
+          'Calls `chrome.storage.sync.set({ blockedUrls, enabledPresets })` inside `try/catch`.',
+          'Returns `ok(config)` on success, or `err(new StorageWriteError(operation, cause))` if Chrome rejects the write.'
+        ],
+        inputs: `config: BlockConfig, operation: "addCustomUrl" | "removeCustomUrl" | "enablePreset" | "disablePreset"`,
+        outputs: `Promise<Result<BlockConfig, StorageWriteError>>`,
+        sideEffects: 'Writes to `chrome.storage.sync` (which triggers `chrome.storage.onChanged` in the background service worker).',
+        children: []
+      },
+
+      /* ================= DOMAIN FUNCTIONAL CORE ================= */
+      'C-1': {
+        id: 'C-1',
+        name: 'effectiveBlockedUrls()',
+        short: 'Deduplicated custom + preset URLs',
+        file: 'src/lib/block-config.ts',
+        lines: 'L80-L84',
+        kind: 'FLOW',
+        plain: 'Produces the single authoritative, duplicate-free list of URLs to block by combining the user’s custom URLs with all URLs owned by active short-form presets.',
+        does: [
+          'Calls [[P-2]] to expand `config.enabledPresets` into their normalized URL patterns.',
+          'Iterates through `[...config.customUrls, ...presetUrls]` using a `Set<UrlPattern>` to guarantee every pattern appears at most once.',
+          'Returns the ordered, deduplicated array for DNR rule building and SPA checking.'
+        ],
+        inputs: `config: BlockConfig { customUrls: ["x.com/*"], enabledPresets: ["facebook-reels"] }`,
+        outputs: `ReadonlyArray<UrlPattern> (["x.com/*", "facebook.com/reels/*", "facebook.com/reel/*"])`,
+        sideEffects: 'None (pure function).',
+        children: [
+          { id: 'P-2' }
+        ]
+      },
+
+      'C-2': {
+        id: 'C-2',
+        name: 'BlockConfig.enablePreset()',
+        short: 'Enable preset · absorb overlap',
+        file: 'src/lib/block-config.ts',
+        lines: 'L61-L71',
+        kind: 'LEAF',
+        plain: 'Pure state transition that turns on a short-form preset and cleanly removes any matching manual URLs from `customUrls` so the same URL never shows up in both boxes.',
+        does: [
+          'Looks up `preset = Presets.getById(presetId)`.',
+          'Appends `presetId` to `enabledPresets` only if not already present (idempotent).',
+          'Filters `config.customUrls` to drop any URL equal to one of `preset.urls`, returning the new immutable `BlockConfig`.'
+        ],
+        inputs: `config: BlockConfig { customUrls: ["facebook.com/reels/*", "x.com/*"], enabledPresets: [] }, presetId: "facebook-reels"`,
+        outputs: `BlockConfig { customUrls: ["x.com/*"], enabledPresets: ["facebook-reels"] }`,
+        sideEffects: 'None (pure function).',
+        children: []
+      },
+
+      'C-3': {
+        id: 'C-3',
+        name: 'BlockConfig.addCustomUrl()',
+        short: 'Checks preset & custom duplicates',
+        file: 'src/lib/block-config.ts',
+        lines: 'L35-L52',
+        kind: 'FLOW',
+        plain: 'Pure state transition that rejects a custom URL if an active preset already blocks it or if it’s already in the custom list; otherwise appends it immutably.',
+        does: [
+          'Calls [[P-3]] to check whether any currently active preset already owns `pattern`; if so, returns `err(new CoveredByActivePresetError(pattern, owningPreset))`.',
+          'Checks `config.customUrls` via `UrlPattern.equals`; if already present, returns `err(new DuplicateCustomUrlError(pattern))`.',
+          'Returns `ok({ ...config, customUrls: [...config.customUrls, pattern] })`.'
+        ],
+        inputs: `config: BlockConfig, pattern: UrlPattern ("instagram.com/reels/*")`,
+        outputs: `Result<BlockConfig, DuplicateCustomUrlError | CoveredByActivePresetError>`,
+        sideEffects: 'None (pure function).',
+        children: [
+          { id: 'P-3' }
+        ]
+      },
+
+      'C-4': {
+        id: 'C-4',
+        name: 'BlockConfig.disablePreset()',
+        short: 'Removes preset from active list',
+        file: 'src/lib/block-config.ts',
+        lines: 'L73-L78',
+        kind: 'LEAF',
+        plain: 'Pure state transition that removes a preset ID from `enabledPresets` while keeping every custom URL intact.',
+        does: [
+          'Filters `presetId` out of `config.enabledPresets` and returns a new immutable `BlockConfig`.'
+        ],
+        inputs: `config: BlockConfig, presetId: PresetId ("youtube-shorts")`,
+        outputs: `BlockConfig { customUrls: [...], enabledPresets: [...] }`,
+        sideEffects: 'None (pure function).',
+        children: []
+      },
+
+      'C-5': {
+        id: 'C-5',
+        name: 'BlockConfig.removeCustomUrl()',
+        short: 'Removes one custom URL pattern',
+        file: 'src/lib/block-config.ts',
+        lines: 'L54-L59',
+        kind: 'LEAF',
+        plain: 'Pure state transition that removes a single `UrlPattern` from `customUrls`.',
+        does: [
+          'Filters out entries matching `UrlPattern.equals(existing, pattern)` and returns a new immutable `BlockConfig`.'
+        ],
+        inputs: `config: BlockConfig, pattern: UrlPattern ("x.com/*")`,
+        outputs: `BlockConfig`,
+        sideEffects: 'None (pure function).',
+        children: []
+      },
+
+      /* ================= PRESETS & URL PATTERN LEAVES ================= */
+      'P-1': {
+        id: 'P-1',
+        name: 'Presets.parseId()',
+        short: 'Validates PresetId literal union',
+        file: 'src/lib/presets.ts',
+        lines: 'L91-L100',
+        kind: 'LEAF',
+        plain: 'Narrowing parser that turns an untrusted value from Chrome storage or registered scripts into one of the three known `PresetId` literals.',
+        does: [
+          'Checks strict equality against `"facebook-reels"`, `"instagram-reels"`, and `"youtube-shorts"`.',
+          'Returns `ok(input)` when matched, or `err(new InvalidPresetIdError(input))` otherwise.'
+        ],
+        inputs: `input: unknown ("youtube-shorts")`,
+        outputs: `Result<PresetId, InvalidPresetIdError>`,
+        sideEffects: 'None (pure function).',
+        children: []
+      },
+
+      'P-2': {
+        id: 'P-2',
+        name: 'getUrlsForEnabled()',
+        short: 'Flattens URLs of active presets',
+        file: 'src/lib/presets.ts',
+        lines: 'L110-L126',
+        kind: 'LEAF',
+        plain: 'Expands a list of enabled preset IDs into all the normalized URL patterns those presets protect (for example, both `/reels/*` and `/reel/*` for Facebook and Instagram).',
+        does: [
+          'Iterates `enabledIds`, looks up each `Preset` via `getById`, and collects its `urls` through a `Set<UrlPattern>` to avoid duplicates.'
+        ],
+        inputs: `enabledIds: ReadonlyArray<PresetId> (["facebook-reels", "youtube-shorts"])`,
+        outputs: `ReadonlyArray<UrlPattern> (["facebook.com/reels/*", "facebook.com/reel/*", "youtube.com/shorts/*"])`,
+        sideEffects: 'None (pure function).',
+        children: []
+      },
+
+      'P-3': {
+        id: 'P-3',
+        name: 'findActivePresetForUrl()',
+        short: 'Finds active preset owning URL',
+        file: 'src/lib/presets.ts',
+        lines: 'L128-L139',
+        kind: 'LEAF',
+        plain: 'Checks whether a URL pattern typed by the user is already covered by one of the currently enabled short-form presets.',
+        does: [
+          'Iterates `enabledIds`, checks `preset.urls.some(u => UrlPattern.equals(u, pattern))`, and returns the matching `Preset` or `undefined`.'
+        ],
+        inputs: `pattern: UrlPattern ("facebook.com/reels/*"), enabledIds: ["facebook-reels"]`,
+        outputs: `Preset | undefined (Preset { id: "facebook-reels", name: "Facebook Reels", ... })`,
+        sideEffects: 'None (pure function).',
+        children: []
+      },
+
+      'U-1': {
+        id: 'U-1',
+        name: 'UrlPattern.parse()',
+        short: 'Normalize & brand URL pattern',
+        file: 'src/lib/url-pattern.ts',
+        lines: 'L16-L33',
+        kind: 'LEAF',
+        plain: 'Turns messy user input like `"HTTPS://www.Facebook.com/reels"` into a clean, branded `UrlPattern` (`"facebook.com/reels/*"`), or returns a typed validation error.',
+        does: [
+          'Trims whitespace, strips leading `http(s)://` and `www.`, and lowercases the string.',
+          'Tests against `DOMAIN_PATTERN` (`/^([a-z0-9-]+\\.)+[a-z]{2,}/`); returns `err(new InvalidUrlPatternError(input))` on mismatch.',
+          'Appends `/*` if missing (trimming duplicate trailing slashes) and returns the branded `UrlPattern`.'
+        ],
+        inputs: `input: string ("https://www.YouTube.com/shorts")`,
+        outputs: `Result<UrlPattern, InvalidUrlPatternError> (ok("youtube.com/shorts/*"))`,
+        sideEffects: 'None (pure function).',
+        children: []
+      },
+
+      'U-2': {
+        id: 'U-2',
+        name: 'toDnrUrlFilter()',
+        short: 'UrlPattern → ||host/path^',
+        file: 'src/lib/url-pattern.ts',
+        lines: 'L35-L38',
+        kind: 'LEAF',
+        plain: 'Converts a `UrlPattern` into Chrome’s `declarativeNetRequest` filter syntax using `^` so both bare paths (`/reels`) and subpaths (`/reels/123`) get caught without false positives.',
+        does: [
+          'Strips trailing `/*` from `pattern` and formats `||<base>^` (where `||` anchors domain/subdomains and `^` matches `/`, `?`, `#`, or end-of-URL).'
+        ],
+        inputs: `pattern: UrlPattern ("facebook.com/reels/*")`,
+        outputs: `string ("||facebook.com/reels^")`,
+        sideEffects: 'None (pure function).',
+        children: []
+      },
+
+      'U-3': {
+        id: 'U-3',
+        name: 'toRuleId()',
+        short: 'Deterministic 32-bit DNR ID',
+        file: 'src/lib/url-pattern.ts',
+        lines: 'L51-L57',
+        kind: 'LEAF',
+        plain: 'Hashes a URL pattern string into a stable positive integer so Chrome’s DNR engine can uniquely identify each redirect rule.',
+        does: [
+          'Computes a 32-bit rolling hash (`(hash << 5) - hash + charCode`) across the pattern characters.',
+          'Returns `Math.abs(hash) || 1` to guarantee a valid positive integer rule ID.'
+        ],
+        inputs: `pattern: UrlPattern ("youtube.com/shorts/*")`,
+        outputs: `number (1492837102)`,
+        sideEffects: 'None (pure function).',
+        children: []
+      },
+
+      'U-4': {
+        id: 'U-4',
+        name: 'UrlPattern.matchesUrl()',
+        short: 'Matches www/m. & bare paths',
+        file: 'src/lib/url-pattern.ts',
+        lines: 'L40-L49',
+        kind: 'LEAF',
+        plain: 'Tests whether a full navigation URL matches a blocked pattern during single-page app transitions — supporting `www.`, `m.` mobile subdomains, and bare paths with no trailing slash.',
+        does: [
+          'Strips trailing `/*`, escapes regex metacharacters, and turns internal `*` wildcards into `.*`.',
+          'Builds `^https?://([a-z0-9-]+\\.)?<core>([/?#].*)?$` (case-insensitive) and tests `targetUrl`.'
+        ],
+        inputs: `pattern: UrlPattern ("youtube.com/shorts/*"), targetUrl: string ("https://m.youtube.com/shorts")`,
+        outputs: `boolean (true)`,
+        sideEffects: 'None (pure function).',
+        children: []
+      }
+    };
+
+    const ROOTS = [
+      {
+        id: 'bg-sync',
+        rootId: 'B-1',
+        label: 'Background Sync',
+        tag: 'SW',
+        goal: 'Keep Chrome DNR redirect rules, dynamic CSS/JS registrations, and open tabs in sync whenever the extension starts or settings change.',
+        steps: [
+          'Wake on install / startup / storage diff',
+          'Serialize via syncQueue',
+          'Parse chrome.storage.sync',
+          'Rebuild DNR rules + dynamic scripts',
+          'Live-apply or restore open tabs'
+        ],
+        defaultOpen: ['B-1', 'B-2', 'B-3', 'B-4', 'B-6', 'B-8']
+      },
+      {
+        id: 'spa-nav',
+        rootId: 'N-1',
+        label: 'SPA Interceptor',
+        tag: 'NAV',
+        goal: 'Catch client-side pushState navigations (YouTube Shorts, FB/IG Reels) that bypass network-level DNR rules and redirect immediately.',
+        steps: [
+          'Listen to onHistoryStateUpdated',
+          'Filter top-level frameId === 0',
+          'Load & merge effective URLs',
+          'Match www/m. & bare paths',
+          'Replace tab with Blocked page'
+        ],
+        defaultOpen: ['N-1', 'N-2']
+      },
+      {
+        id: 'options-ui',
+        rootId: 'O-1',
+        label: 'Options & Friction',
+        tag: 'UI',
+        goal: 'Give 1-click Short-Form Feed vanishing and Custom URL blocking while guarding every unblock/restore behind SurePage + 60s focus TimerPage.',
+        steps: [
+          '1-click Vanish or add Custom URL',
+          'Validate & deduplicate across both lists',
+          'Unblock triggers SurePage',
+          '60s active-tab TimerPage',
+          'Restore presets or delete URLs'
+        ],
+        defaultOpen: ['O-1', 'O-2', 'O-5', 'S-4', 'S-5']
+      },
+      {
+        id: 'popup',
+        rootId: 'X-1',
+        label: 'Popup',
+        tag: 'ACT',
+        goal: 'Minimal toolbar action that displays the *Founder Mode header and opens or focuses the full Options dashboard.',
+        steps: [
+          'Click extension toolbar icon',
+          'Render minimal *Founder Mode card',
+          'Click Manage URLs → openOptionsPage()'
+        ],
+        defaultOpen: ['X-1']
+      },
+      {
+        id: 'blocked',
+        rootId: 'K-1',
+        label: 'Blocked Page',
+        tag: 'END',
+        goal: 'Clean monochrome redirect destination displaying which blocked URL pattern intercepted the user.',
+        steps: [
+          'Redirected by DNR or SPA worker',
+          'Read ?url= query parameter',
+          'Display calm Blocked screen'
+        ],
+        defaultOpen: ['K-1']
+      }
+    ];
+
+    /* ================= LAYOUT & STATE ================= */
+    const NODE_W = 276;
+    const NODE_H = 82;
+    const H_GAP = 28;
+    const V_GAP = 70;
+
+    const state = {
+      rootIdx: 0,
+      expanded: new Set(),
+      selectedPath: '',
+      overviewOpen: true,
+      light: false,
+      tx: 0,
+      ty: 0,
+      scale: 1
+    };
+
+    let lastPositions = new Map();
+    let currentPathToNode = new Map();
+    let currentParentOfPath = new Map();
+
+    const svgEl = document.getElementById('tree-svg');
+    const viewportEl = document.getElementById('viewport');
+    const edgesLayer = document.getElementById('edges-layer');
+    const nodesLayer = document.getElementById('nodes-layer');
+    const canvasWrap = document.getElementById('canvas-wrap');
+    const tabsEl = document.getElementById('root-tabs');
+    const overviewEl = document.getElementById('overview-strip');
+    const inspectorEl = document.getElementById('inspector');
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function fmt(text) {
+      const escaped = escapeHtml(text);
+      return escaped
+        .replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>')
+        .replace(/\[\[([A-Z]+-\d+)\]\]/g, (_, id) => {
+          const target = NODES[id];
+          if (!target) return `[${id}]`;
+          return `<button type="button" class="inline-ref kind-${target.kind}" data-jump-id="${id}">→ [${id}] ${escapeHtml(target.name)}</button>`;
+        });
+    }
+
+    function fmtIO(raw) {
+      const escaped = escapeHtml(raw);
+      const tokenRe = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\b(?:Promise|Result|ReadonlyArray|BlockConfig|UrlPattern|PresetId|Preset|Rule|RegisteredContentScript|StorageChange|StorageReadError|StorageWriteError|InvalidUrlPatternError|InvalidPresetIdError|DuplicateCustomUrlError|CoveredByActivePresetError|WebNavigationTransitionCallbackDetails|AddURLProps|RemoveURLProps|SurePageProps|TimerPageProps|Event|MouseEvent|JSX\.Element|string|number|boolean|unknown|void|undefined|true|false)\b)|(\b[a-zA-Z_$][\w$-]*(?=\s*\??:))|(\b\d+(?:\.\d+)?\b)/g;
+      return escaped.replace(tokenRe, (match, strLit, typeTok, paramTok, numTok) => {
+        if (strLit) return `<span class="io-val">${strLit}</span>`;
+        if (typeTok) {
+          if (typeTok === 'true' || typeTok === 'false') return `<span class="io-val">${typeTok}</span>`;
+          return `<span class="io-type">${typeTok}</span>`;
+        }
+        if (paramTok) return `<span class="io-param">${paramTok}</span>`;
+        if (numTok) return `<span class="io-val">${numTok}</span>`;
+        return match;
+      });
+    }
+
+    function getKindColors(kind) {
+      const k = kind.toLowerCase();
+      return {
+        accent: `var(--${k})`,
+        fill: `var(--${k}-bg)`,
+        border: `var(--${k}-border)`
+      };
+    }
+
+    function initRoot(idx) {
+      state.rootIdx = idx;
+      const root = ROOTS[idx];
+      state.expanded = new Set();
+      // Convert defaultOpen node IDs into tree paths reachable from root.rootId
+      function seedExpanded(nodeId, path) {
+        const node = NODES[nodeId];
+        if (!node || !node.children || node.children.length === 0) return;
+        if (root.defaultOpen.includes(nodeId)) {
+          state.expanded.add(path);
+          for (const ch of node.children) {
+            seedExpanded(ch.id, `${path}/${ch.id}`);
+          }
+        }
+      }
+      seedExpanded(root.rootId, root.rootId);
+      state.selectedPath = root.rootId;
+      renderTabs();
+      renderOverview();
+      render(true);
+    }
+
+    function buildVisibleTree() {
+      const root = ROOTS[state.rootIdx];
+      currentPathToNode = new Map();
+      currentParentOfPath = new Map();
+
+      function walk(nodeId, path, parentPath, edgeLabel) {
+        const data = NODES[nodeId];
+        currentPathToNode.set(path, data);
+        if (parentPath) currentParentOfPath.set(path, parentPath);
+        const isOpen = state.expanded.has(path);
+        const kids = [];
+        if (isOpen && data.children && data.children.length > 0) {
+          for (const ch of data.children) {
+            kids.push(walk(ch.id, `${path}/${ch.id}`, path, ch.edge || ''));
+          }
+        }
+        return { id: nodeId, path, data, edgeLabel, children: kids };
+      }
+
+      return walk(root.rootId, root.rootId, null, '');
+    }
+
+    function layoutTree(treeRoot) {
+      function measure(node) {
+        if (node.children.length === 0) {
+          node.subW = NODE_W;
+          return node.subW;
+        }
+        let total = 0;
+        node.children.forEach((c, i) => {
+          if (i > 0) total += H_GAP;
+          total += measure(c);
+        });
+        node.subW = Math.max(NODE_W, total);
+        return node.subW;
+      }
+
+      const positions = new Map();
+      function place(node, leftX, depth) {
+        const x = leftX + (node.subW - NODE_W) / 2;
+        const y = depth * (NODE_H + V_GAP);
+        positions.set(node.path, { x, y, node });
+
+        if (node.children.length > 0) {
+          const kidsTotal = node.children.reduce((acc, c, i) => acc + c.subW + (i > 0 ? H_GAP : 0), 0);
+          let curX = leftX + (node.subW - kidsTotal) / 2;
+          for (const c of node.children) {
+            place(c, curX, depth + 1);
+            curX += c.subW + H_GAP;
+          }
+        }
+      }
+
+      measure(treeRoot);
+      place(treeRoot, 0, 0);
+      return positions;
+    }
+
+    function getActivePathSet() {
+      const set = new Set();
+      let cur = state.selectedPath;
+      while (cur) {
+        set.add(cur);
+        cur = currentParentOfPath.get(cur) || '';
+      }
+      return set;
+    }
+
+    function createSvg(tag, attrs = {}) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, String(v));
+      }
+      return el;
+    }
+
+    function truncate(str, max) {
+      return str.length > max ? str.slice(0, max - 1) + '…' : str;
+    }
+
+    function render(shouldFit) {
+      const tree = buildVisibleTree();
+      if (!currentPathToNode.has(state.selectedPath)) {
+        state.selectedPath = ROOTS[state.rootIdx].rootId;
+      }
+
+      const positions = layoutTree(tree);
+      lastPositions = positions;
+      const activeSet = getActivePathSet();
+
+      edgesLayer.innerHTML = '';
+      nodesLayer.innerHTML = '';
+
+      // Draw edges
+      for (const [path, info] of positions.entries()) {
+        const parentPath = currentParentOfPath.get(path);
+        if (!parentPath) continue;
+        const pInfo = positions.get(parentPath);
+        if (!pInfo) continue;
+
+        const x1 = pInfo.x + NODE_W / 2;
+        const y1 = pInfo.y + NODE_H + 10;
+        const x2 = info.x + NODE_W / 2;
+        const y2 = info.y - 3;
+        const midY = (y1 + y2) / 2;
+        const isActive = activeSet.has(path) && activeSet.has(parentPath);
+
+        const edgePath = createSvg('path', {
+          d: `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`,
+          fill: 'none',
+          stroke: isActive ? 'var(--wire-active)' : 'var(--wire)',
+          'stroke-width': isActive ? 2.2 : 1.5,
+          'marker-end': isActive ? 'url(#arrow-active)' : 'url(#arrow)'
+        });
+        edgesLayer.appendChild(edgePath);
+
+        if (info.node.edgeLabel) {
+          const lx = (x1 + x2) / 2;
+          const ly = midY;
+          const textLen = info.node.edgeLabel.length * 6.5 + 14;
+          const pill = createSvg('rect', {
+            x: lx - textLen / 2,
+            y: ly - 10,
+            width: textLen,
+            height: 20,
+            rx: 10,
+            fill: 'var(--edge-bg)',
+            stroke: isActive ? 'var(--wire-active)' : 'var(--edge-border)',
+            'stroke-width': 1
+          });
+          const lbl = createSvg('text', {
+            x: lx,
+            y: ly + 3.5,
+            'text-anchor': 'middle',
+            fill: isActive ? 'var(--wire-active)' : 'var(--muted)',
+            'font-size': 10.5,
+            'font-weight': 600,
+            class: 'mono'
+          });
+          lbl.textContent = info.node.edgeLabel;
+          edgesLayer.appendChild(pill);
+          edgesLayer.appendChild(lbl);
+        }
+      }
+
+      // Draw nodes
+      for (const [path, info] of positions.entries()) {
+        const { x, y, node } = info;
+        const d = node.data;
+        const colors = getKindColors(d.kind);
+        const isSelected = path === state.selectedPath;
+        const isInActiveChain = activeSet.has(path);
+        const hasKids = d.children && d.children.length > 0;
+        const isOpen = state.expanded.has(path);
+
+        const g = createSvg('g', {
+          class: 'node-group',
+          transform: `translate(${x}, ${y})`
+        });
+
+        // Base surface rect
+        const bg = createSvg('rect', {
+          class: 'node-card-bg',
+          x: 0,
+          y: 0,
+          width: NODE_W,
+          height: NODE_H,
+          rx: 9,
+          fill: 'var(--surface)',
+          stroke: isSelected ? 'var(--brand-red)' : (isInActiveChain ? colors.accent : colors.border),
+          'stroke-width': isSelected ? 2.2 : 1.25
+        });
+        g.appendChild(bg);
+
+        // Subtle tinted overlay
+        const tint = createSvg('rect', {
+          x: 0,
+          y: 0,
+          width: NODE_W,
+          height: NODE_H,
+          rx: 9,
+          fill: colors.fill,
+          'pointer-events': 'none'
+        });
+        g.appendChild(tint);
+
+        // Left semantic accent bar
+        const bar = createSvg('rect', {
+          x: 0,
+          y: 0,
+          width: 4,
+          height: NODE_H,
+          rx: 2,
+          fill: colors.accent,
+          'pointer-events': 'none'
+        });
+        g.appendChild(bar);
+
+        // Top header strip: file path (left) + [ID] (right)
+        const fileText = createSvg('text', {
+          x: 13,
+          y: 18,
+          fill: 'var(--muted)',
+          'font-size': 10.5,
+          class: 'mono'
+        });
+        fileText.textContent = truncate(d.file, 33);
+        g.appendChild(fileText);
+
+        const idText = createSvg('text', {
+          x: NODE_W - 11,
+          y: 18,
+          'text-anchor': 'end',
+          fill: colors.accent,
+          'font-size': 10.5,
+          'font-weight': 700,
+          class: 'mono'
+        });
+        idText.textContent = `[${d.id}]`;
+        g.appendChild(idText);
+
+        // Hairline divider
+        const divider = createSvg('line', {
+          x1: 12,
+          y1: 25,
+          x2: NODE_W - 12,
+          y2: 25,
+          stroke: 'var(--border)',
+          'stroke-width': 1
+        });
+        g.appendChild(divider);
+
+        // Symbol name
+        const nameText = createSvg('text', {
+          x: 13,
+          y: 47,
+          fill: 'var(--text)',
+          'font-size': 13.5,
+          'font-weight': 700,
+          class: 'mono'
+        });
+        nameText.textContent = truncate(d.name, 29);
+        g.appendChild(nameText);
+
+        // Bottom row: short subtitle (left) + KIND tag (right)
+        const subText = createSvg('text', {
+          x: 13,
+          y: 68,
+          fill: 'var(--muted)',
+          'font-size': 11
+        });
+        subText.textContent = truncate(d.short, 31);
+        g.appendChild(subText);
+
+        const kindText = createSvg('text', {
+          x: NODE_W - 11,
+          y: 68,
+          'text-anchor': 'end',
+          fill: colors.accent,
+          'font-size': 10,
+          'font-weight': 700,
+          class: 'mono'
+        });
+        kindText.textContent = d.kind;
+        g.appendChild(kindText);
+
+        g.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.selectedPath = path;
+          render(false);
+        });
+
+        // Bottom center circular +/- toggle button cleanly below text row
+        if (hasKids) {
+          const tg = createSvg('g', {
+            class: 'toggle-btn',
+            transform: `translate(${NODE_W / 2}, ${NODE_H + 1})`
+          });
+          const circ = createSvg('circle', {
+            cx: 0,
+            cy: 0,
+            r: 9.5,
+            fill: 'var(--surface-2)',
+            stroke: colors.accent,
+            'stroke-width': 1.4
+          });
+          const sign = createSvg('text', {
+            x: 0,
+            y: 3.8,
+            'text-anchor': 'middle',
+            fill: 'var(--text)',
+            'font-size': 13,
+            'font-weight': 700,
+            'pointer-events': 'none'
+          });
+          sign.textContent = isOpen ? '−' : '+';
+          tg.appendChild(circ);
+          tg.appendChild(sign);
+
+          tg.addEventListener('click', (e) => {
+            e.stopPropagation();
+            // Anchor clicked node at exact screen coordinates without resetting zoom
+            const prevPos = lastPositions.get(path);
+            if (state.expanded.has(path)) {
+              state.expanded.delete(path);
+            } else {
+              state.expanded.add(path);
+            }
+            state.selectedPath = path;
+            render(false);
+            const nextPos = lastPositions.get(path);
+            if (prevPos && nextPos) {
+              state.tx += (prevPos.x - nextPos.x) * state.scale;
+              state.ty += (prevPos.y - nextPos.y) * state.scale;
+              applyTransform();
+            }
+          });
+          g.appendChild(tg);
+        }
+
+        nodesLayer.appendChild(g);
+      }
+
+      if (shouldFit) {
+        fitToView();
+      } else {
+        applyTransform();
+      }
+
+      renderInspector();
+    }
+
+    function applyTransform() {
+      viewportEl.setAttribute('transform', `translate(${state.tx}, ${state.ty}) scale(${state.scale})`);
+    }
+
+    function fitToView() {
+      if (lastPositions.size === 0) return;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const { x, y } of lastPositions.values()) {
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x + NODE_W);
+        maxY = Math.max(maxY, y + NODE_H + 16);
+      }
+      const rect = canvasWrap.getBoundingClientRect();
+      const pad = 48;
+      const w = Math.max(1, maxX - minX);
+      const h = Math.max(1, maxY - minY);
+      const scale = Math.min(1.05, Math.max(0.32, Math.min((rect.width - pad * 2) / w, (rect.height - pad * 2) / h)));
+      state.scale = scale;
+      state.tx = (rect.width - w * scale) / 2 - minX * scale;
+      state.ty = Math.max(54, (rect.height - h * scale) / 2) - minY * scale;
+      applyTransform();
+    }
+
+    function centerOnPath(path) {
+      const info = lastPositions.get(path);
+      if (!info) return;
+      const rect = canvasWrap.getBoundingClientRect();
+      state.tx = rect.width / 2 - (info.x + NODE_W / 2) * state.scale;
+      state.ty = rect.height / 2 - (info.y + NODE_H / 2) * state.scale;
+      applyTransform();
+    }
+
+    function findPathForNodeId(targetId) {
+      // Prefer direct child of selected node first
+      const selNode = currentPathToNode.get(state.selectedPath);
+      if (selNode && selNode.children && selNode.children.some((c) => c.id === targetId)) {
+        return `${state.selectedPath}/${targetId}`;
+      }
+      // Prefer already-visible instance in current root
+      for (const [p, node] of currentPathToNode.entries()) {
+        if (node.id === targetId) return p;
+      }
+      // BFS across full graph from current root
+      const rootId = ROOTS[state.rootIdx].rootId;
+      const queue = [{ id: rootId, path: rootId }];
+      const visited = new Set([rootId]);
+      while (queue.length > 0) {
+        const { id, path } = queue.shift();
+        if (id === targetId) return path;
+        const n = NODES[id];
+        if (!n || !n.children) continue;
+        for (const ch of n.children) {
+          if (!visited.has(ch.id)) {
+            visited.add(ch.id);
+            queue.push({ id: ch.id, path: `${path}/${ch.id}` });
+          }
+        }
+      }
+      return null;
+    }
+
+    function jumpToNodeId(targetId) {
+      const targetPath = findPathForNodeId(targetId);
+      if (!targetPath) return;
+      // Expand all ancestors along targetPath
+      const parts = targetPath.split('/');
+      let acc = parts[0];
+      for (let i = 1; i < parts.length; i++) {
+        state.expanded.add(acc);
+        acc = `${acc}/${parts[i]}`;
+      }
+      state.selectedPath = targetPath;
+      render(false);
+      centerOnPath(targetPath);
+    }
+
+    function renderTabs() {
+      tabsEl.innerHTML = ROOTS.map((r, i) => `
+        <button type="button" class="tab-btn ${i === state.rootIdx ? 'active' : ''}" data-root-idx="${i}">
+          <span class="tab-tag">${escapeHtml(r.tag)}</span>
+          <span>${escapeHtml(r.label)}</span>
+        </button>
+      `).join('');
+    }
+
+    function renderOverview() {
+      const r = ROOTS[state.rootIdx];
+      overviewEl.classList.toggle('hidden', !state.overviewOpen);
+      const stepsHtml = r.steps.map((s, idx) => `
+        ${idx > 0 ? '<span class="step-arrow">→</span>' : ''}
+        <span class="step-chip"><span class="step-num">${idx + 1}</span>${escapeHtml(s)}</span>
+      `).join('');
+      overviewEl.innerHTML = `
+        <div class="overview-goal">
+          <span class="goal-pill">Goal</span>
+          <span>${escapeHtml(r.goal)}</span>
+        </div>
+        <div class="overview-steps">${stepsHtml}</div>
+      `;
+    }
+
+    function renderInspector() {
+      const node = currentPathToNode.get(state.selectedPath) || NODES[ROOTS[state.rootIdx].rootId];
+      if (!node) return;
+
+      const parentPath = currentParentOfPath.get(state.selectedPath);
+      const parentNode = parentPath ? currentPathToNode.get(parentPath) : null;
+      const callers = [];
+      if (parentNode) {
+        callers.push({ id: parentNode.id, name: parentNode.name, kind: parentNode.kind, path: parentPath });
+      }
+
+      const calls = (node.children || []).map((c) => {
+        const cn = NODES[c.id];
+        return { id: cn.id, name: cn.name, kind: cn.kind, edge: c.edge || '' };
+      });
+
+      const askRef = `In [${node.id}] ${node.file}::${node.name} (${node.lines}), `;
+
+      inspectorEl.innerHTML = `
+        <div class="ins-head">
+          <div class="ins-top-row">
+            <span class="kind-badge kind-${node.kind}">[${escapeHtml(node.id)}] ${escapeHtml(node.kind)}</span>
+            <button type="button" class="copy-ref-btn" id="copy-ref-btn" data-ref="${escapeHtml(askRef)}">Copy Ask Ref</button>
+          </div>
+          <div class="ins-name">${escapeHtml(node.name)}</div>
+          <div class="file-pill">
+            <span>${escapeHtml(node.file)}</span>
+            <span>·</span>
+            <span class="file-lines">${escapeHtml(node.lines)}</span>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">In Plain English</div>
+          <div class="callout plain">${fmt(node.plain)}</div>
+        </div>
+
+        <div class="jump-group">
+          <div>
+            <div class="section-label">Called By</div>
+            <div class="chip-list">
+              ${callers.length === 0
+                ? '<span class="muted-none">Entry point root</span>'
+                : callers.map((c) => `
+                  <button type="button" class="jump-chip" data-jump-path="${escapeHtml(c.path)}">
+                    <span class="kind-${c.kind}" style="padding:1px 4px;border-radius:4px">[${escapeHtml(c.id)}]</span>
+                    <span>${escapeHtml(c.name)}</span>
+                  </button>
+                `).join('')}
+            </div>
+          </div>
+          <div>
+            <div class="section-label">Calls</div>
+            <div class="chip-list">
+              ${calls.length === 0
+                ? '<span class="muted-none">Leaf node (no tracked child calls)</span>'
+                : calls.map((c) => `
+                  <button type="button" class="jump-chip" data-jump-id="${escapeHtml(c.id)}">
+                    <span class="kind-${c.kind}" style="padding:1px 4px;border-radius:4px">[${escapeHtml(c.id)}]</span>
+                    <span>${escapeHtml(c.name)}</span>
+                    ${c.edge ? `<span style="color:var(--muted)">(${escapeHtml(c.edge)})</span>` : ''}
+                  </button>
+                `).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">Input → Output Contract</div>
+          <div class="io-stack">
+            <div class="io-box">
+              <div class="io-box-head">Inputs</div>
+              <div>${fmtIO(node.inputs)}</div>
+            </div>
+            <div class="io-box">
+              <div class="io-box-head">Outputs</div>
+              <div>${fmtIO(node.outputs)}</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">All Work Done Inside (In Order)</div>
+          <ol class="work-list">
+            ${node.does.map((step, i) => `
+              <li class="work-item">
+                <span class="work-num">${i + 1}.</span>
+                <span>${fmt(step)}</span>
+              </li>
+            `).join('')}
+          </ol>
+        </div>
+
+        <div>
+          <div class="section-label">Side Effects</div>
+          <div class="callout effects">${fmt(node.sideEffects)}</div>
+        </div>
+      `;
+    }
+
+    /* ================= INTERACTIONS ================= */
+    tabsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-root-idx]');
+      if (!btn) return;
+      initRoot(Number(btn.dataset.rootIdx));
+    });
+
+    document.getElementById('toggle-overview').addEventListener('click', (e) => {
+      state.overviewOpen = !state.overviewOpen;
+      e.currentTarget.textContent = state.overviewOpen ? 'Hide Overview' : 'Show Overview';
+      renderOverview();
+      render(false);
+    });
+
+    document.getElementById('toggle-theme').addEventListener('click', (e) => {
+      state.light = !state.light;
+      document.body.classList.toggle('light', state.light);
+      e.currentTarget.textContent = state.light ? 'Dark Mode' : 'Light Mode';
+    });
+
+    document.getElementById('zoom-in').addEventListener('click', () => zoomAtCenter(1.2));
+    document.getElementById('zoom-out').addEventListener('click', () => zoomAtCenter(1 / 1.2));
+    document.getElementById('fit-view').addEventListener('click', () => fitToView());
+
+    document.getElementById('expand-all').addEventListener('click', () => {
+      function expandRec(nodeId, path, depth) {
+        if (depth > 12) return;
+        const n = NODES[nodeId];
+        if (!n || !n.children || n.children.length === 0) return;
+        state.expanded.add(path);
+        for (const ch of n.children) {
+          expandRec(ch.id, `${path}/${ch.id}`, depth + 1);
+        }
+      }
+      const rootId = ROOTS[state.rootIdx].rootId;
+      expandRec(rootId, rootId, 0);
+      render(true);
+    });
+
+    document.getElementById('collapse-all').addEventListener('click', () => {
+      state.expanded.clear();
+      state.selectedPath = ROOTS[state.rootIdx].rootId;
+      render(true);
+    });
+
+    function zoomAtCenter(factor) {
+      const rect = canvasWrap.getBoundingClientRect();
+      zoomAtPoint(rect.width / 2, rect.height / 2, factor);
+    }
+
+    function zoomAtPoint(cx, cy, factor) {
+      const nextScale = Math.min(2.2, Math.max(0.25, state.scale * factor));
+      const ratio = nextScale / state.scale;
+      state.tx = cx - (cx - state.tx) * ratio;
+      state.ty = cy - (cy - state.ty) * ratio;
+      state.scale = nextScale;
+      applyTransform();
+    }
+
+    // Cursor-centered scroll-wheel zoom
+    canvasWrap.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const rect = canvasWrap.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+      zoomAtPoint(cx, cy, factor);
+    }, { passive: false });
+
+    // Drag to pan
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let originTx = 0;
+    let originTy = 0;
+
+    canvasWrap.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.toolbar, .legend, .node-group')) return;
+      dragging = true;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      originTx = state.tx;
+      originTy = state.ty;
+      canvasWrap.classList.add('dragging');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      state.tx = originTx + (e.clientX - dragStartX);
+      state.ty = originTy + (e.clientY - dragStartY);
+      applyTransform();
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!dragging) return;
+      dragging = false;
+      canvasWrap.classList.remove('dragging');
+    });
+
+    // Inspector click delegation: Copy Ask Ref & jump chips / inline child badges
+    inspectorEl.addEventListener('click', (e) => {
+      const copyBtn = e.target.closest('#copy-ref-btn');
+      if (copyBtn) {
+        const ref = copyBtn.dataset.ref || '';
+        navigator.clipboard?.writeText(ref).catch(() => {});
+        copyBtn.textContent = 'Copied ✓';
+        copyBtn.classList.add('copied');
+        setTimeout(() => {
+          copyBtn.textContent = 'Copy Ask Ref';
+          copyBtn.classList.remove('copied');
+        }, 1400);
+        return;
+      }
+
+      const jumpPathBtn = e.target.closest('[data-jump-path]');
+      if (jumpPathBtn) {
+        const p = jumpPathBtn.dataset.jumpPath;
+        if (p && currentPathToNode.has(p)) {
+          state.selectedPath = p;
+          render(false);
+          centerOnPath(p);
+        }
+        return;
+      }
+
+      const jumpIdBtn = e.target.closest('[data-jump-id]');
+      if (jumpIdBtn) {
+        jumpToNodeId(jumpIdBtn.dataset.jumpId);
+      }
+    });
+
+    window.addEventListener('resize', () => applyTransform());
+
+    initRoot(0);
+  </script>
+</body>
+</html>

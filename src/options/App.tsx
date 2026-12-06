@@ -12,7 +12,7 @@ export default function App() {
     const closeTab = () => window.close()
 
     return (
-        <div className="min-h-screen font-mono">
+        <div className="min-h-dvh font-mono">
             {page === 'add' && <AddURL onNavigateToRemove={() => setPage('sure')} />}
             {page === 'sure' && <SurePage onConfirm={() => setPage('timer')} onCancel={closeTab} />}
             {page === 'timer' && <TimerPage onComplete={() => setPage('remove')} onCancel={closeTab} />}

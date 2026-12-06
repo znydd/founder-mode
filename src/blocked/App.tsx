@@ -3,7 +3,7 @@ export default function App() {
     const blockedUrl = params.get('url')
 
     return (
-        <div className="min-h-screen flex items-center justify-center font-mono">
+        <div className="min-h-dvh flex items-center justify-center font-mono">
             <div className="text-center">
                 <h1 className="text-4xl font-bold mb-4">Blocked</h1>
                 {blockedUrl && (

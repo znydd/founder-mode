@@ -1,90 +1,70 @@
-import { getBlockedUrls } from '@/lib/storage'
+import {
+  applyPresetToOpenTabs,
+  removePresetFromOpenTabs,
+  syncRegisteredContentScripts,
+} from '@/background/preset-scripts'
+import { checkSpaNavigation, syncDnrRules } from '@/background/url-blocker'
+import { STORAGE_KEYS, loadBlockConfig, parsePresetIds } from '@/lib/storage'
 
-function hashId(url: string): number {
-    let hash = 0
-    for (let i = 0; i < url.length; i++) {
-        hash = ((hash << 5) - hash + url.charCodeAt(i)) | 0
-    }
-    return Math.abs(hash) || 1
+// Serialize sync runs so rapid toggles cannot race dynamic script registration.
+let syncQueue: Promise<void> = Promise.resolve()
+
+function enqueueSync(task: () => Promise<void>): void {
+  syncQueue = syncQueue.then(task).catch((error: unknown) => {
+    console.error('Founder Mode: background sync error', { error })
+  })
 }
 
-function urlToRule(url: string, id: number): chrome.declarativeNetRequest.Rule {
-    // Convert pattern like "youtube.com/shorts/*" to a DNR urlFilter
-    // DNR urlFilter uses || for domain anchor and * for wildcard
-    const urlFilter = `||${url}`
-
-    return {
-        id,
-        priority: 1,
-        action: {
-            type: chrome.declarativeNetRequest.RuleActionType.REDIRECT,
-            redirect: {
-                extensionPath: `/src/blocked/index.html?url=${encodeURIComponent(url)}`,
-            },
-        },
-        condition: {
-            urlFilter,
-            resourceTypes: [chrome.declarativeNetRequest.ResourceType.MAIN_FRAME],
-        },
-    }
-}
-
-async function syncRules() {
-    const { blockedUrls } = await getBlockedUrls()
-    const newRules = blockedUrls.map(url => urlToRule(url, hashId(url)))
-
-    // Remove all existing dynamic rules, then add new ones
-    const existingRules = await chrome.declarativeNetRequest.getDynamicRules()
-    const removeRuleIds = existingRules.map(r => r.id)
-
-    await chrome.declarativeNetRequest.updateDynamicRules({
-        removeRuleIds,
-        addRules: newRules,
+async function syncAll(): Promise<void> {
+  const loaded = await loadBlockConfig()
+  if (loaded._tag === 'err') {
+    console.error('Founder Mode: failed to load block config', {
+      errorTag: loaded.error._tag,
+      cause: loaded.error.cause,
     })
+    return
+  }
+
+  await Promise.all([
+    syncDnrRules(loaded.value),
+    syncRegisteredContentScripts(loaded.value.enabledPresets),
+  ])
 }
 
-function patternToRegex(pattern: string): RegExp {
-    // Convert "youtube.com/shorts/*" to a regex matching the full URL
-    const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')
-    return new RegExp(`^https?://(www\\.)?${escaped}`)
-}
-
-async function checkSpaNavigation(tabId: number, url: string) {
-    const { blockedUrls } = await getBlockedUrls()
-
-    for (const pattern of blockedUrls) {
-        if (patternToRegex(pattern).test(url)) {
-            const blockedPage = chrome.runtime.getURL(
-                `src/blocked/index.html?url=${encodeURIComponent(pattern)}`
-            )
-
-            await chrome.scripting.executeScript({
-                target: { tabId },
-                func: (nextUrl: string) => {
-                    if (window.location.href !== nextUrl) {
-                        window.location.replace(nextUrl)
-                    }
-                },
-                args: [blockedPage],
-            })
-            return
-        }
-    }
-}
-
-// Sync rules on extension install/update
-chrome.runtime.onInstalled.addListener(syncRules)
-
-// Sync rules whenever storage changes
-chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'sync' && changes['blockedUrls']) {
-        syncRules()
-    }
+chrome.runtime.onInstalled.addListener(() => {
+  enqueueSync(syncAll)
 })
 
-// Catch SPA navigations (pushState/replaceState)
+chrome.runtime.onStartup.addListener(() => {
+  enqueueSync(syncAll)
+})
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'sync') return
+
+  const urlsChanged = Boolean(changes[STORAGE_KEYS.blockedUrls])
+  const presetChange = changes[STORAGE_KEYS.enabledPresets]
+  if (!urlsChanged && !presetChange) return
+
+  enqueueSync(async () => {
+    await syncAll()
+
+    if (!presetChange) return
+    const previous = new Set(parsePresetIds(presetChange.oldValue))
+    const current = new Set(parsePresetIds(presetChange.newValue))
+
+    const added = [...current].filter((id) => !previous.has(id))
+    const removed = [...previous].filter((id) => !current.has(id))
+
+    await Promise.all([
+      ...added.map(applyPresetToOpenTabs),
+      ...removed.map(removePresetFromOpenTabs),
+    ])
+  })
+})
+
 chrome.webNavigation.onHistoryStateUpdated.addListener((details) => {
-    if (details.frameId === 0) {
-        checkSpaNavigation(details.tabId, details.url)
-    }
+  if (details.frameId === 0) {
+    void checkSpaNavigation(details.tabId, details.url)
+  }
 })

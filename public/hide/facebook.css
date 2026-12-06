@@ -1,0 +1,5 @@
+/* Hide Facebook Reels top nav / sidebar tab and in-feed Reels carousel */
+[role="navigation"] li:has(a[href*="/reel/"]),
+div:has(> div > div > div > div > div > [role="grid"] a[href^="/reel/"]) {
+  display: none !important;
+}

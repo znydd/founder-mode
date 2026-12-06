@@ -8,8 +8,8 @@ interface TimerPageProps {
 
 export default function TimerPage({ onComplete, onCancel }: TimerPageProps) {
     const [seconds, setSeconds] = useState(60)
-    const [isVisible, setIsVisible] = useState(document.visibilityState === 'visible')
-    const [isFocused, setIsFocused] = useState(document.hasFocus())
+    const [isVisible, setIsVisible] = useState(() => document.visibilityState === 'visible')
+    const [isFocused, setIsFocused] = useState(() => document.hasFocus())
 
     useEffect(() => {
         if (!isVisible || !isFocused) return;
@@ -38,7 +38,7 @@ export default function TimerPage({ onComplete, onCancel }: TimerPageProps) {
     }, [])
 
     return (
-        <div className="min-h-screen flex flex-col font-mono">
+        <div className="min-h-dvh flex flex-col font-mono">
             <div className="flex-1 flex items-center justify-center">
                 <div className="flex flex-col items-center gap-8 w-120">
                     <p className="text-2xl text-center">Ok! I will still give you 60 seconds to think.</p>
